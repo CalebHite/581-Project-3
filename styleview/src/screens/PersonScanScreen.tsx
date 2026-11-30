@@ -34,6 +34,7 @@ export function PersonScanScreen({ onBack, onModelReady }: Props) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const retakeLock = useRef(false);
 
   useEffect(() => {
     fetchScanStatus()
@@ -55,7 +56,21 @@ export function PersonScanScreen({ onBack, onModelReady }: Props) {
     if (uri) setShots((s) => [...s, uri]);
   };
 
+  const retakeLast = async () => {
+    if (scanning || busy || retakeLock.current || shots.length === 0) return;
+    retakeLock.current = true;
+    setErr(null);
+    try {
+      const uri = await cameraRef.current?.snap();
+      if (!uri) return;
+      setShots((s) => (s.length === 0 ? s : [...s.slice(0, -1), uri]));
+    } finally {
+      retakeLock.current = false;
+    }
+  };
+
   const startOrbit = () => {
+    if (retakeLock.current) return;
     setErr(null);
     setScanning(true);
     void snap();
@@ -132,14 +147,35 @@ export function PersonScanScreen({ onBack, onModelReady }: Props) {
         ) : (
           <Button label="Stop (finish orbit)" onPress={stopOrbit} />
         )}
-        <Button label="Single shot" variant="secondary" onPress={() => void snap()} />
+        <Button
+          label="Single shot"
+          variant="secondary"
+          onPress={() => {
+            if (retakeLock.current) return;
+            void snap();
+          }}
+        />
+        {shots.length > 0 && !scanning && !busy && (
+          <Button label="Retake last" variant="secondary" onPress={() => void retakeLast()} />
+        )}
       </View>
+
+      {shots.length > 0 && !scanning && (
+        <Text style={styles.meta}>Retake last replaces the newest photo and keeps the rest.</Text>
+      )}
 
       {shots.length > 0 && (
         <View style={styles.thumbs}>
-          {shots.slice(-6).map((uri, i) => (
-            <Image key={`${i}-${uri.slice(-12)}`} source={{ uri }} style={styles.thumb} />
-          ))}
+          {shots.slice(-6).map((uri, i, recent) => {
+            const isNewest = i === recent.length - 1;
+            return (
+              <Image
+                key={`${shots.length - recent.length + i}-${uri.slice(-12)}`}
+                source={{ uri }}
+                style={[styles.thumb, isNewest && styles.thumbNewest]}
+              />
+            );
+          })}
         </View>
       )}
 
@@ -174,6 +210,7 @@ const styles = StyleSheet.create({
   row: { gap: 10 },
   thumbs: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   thumb: { width: 56, height: 72, borderRadius: 6 },
+  thumbNewest: { borderWidth: 2, borderColor: colors.accent },
   card: { backgroundColor: colors.card, padding: 16, borderRadius: 12 },
   err: { color: colors.danger },
   warn: { color: colors.muted, fontSize: 14 },
