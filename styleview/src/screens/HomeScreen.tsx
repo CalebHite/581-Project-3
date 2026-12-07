@@ -5,17 +5,24 @@ import { colors } from '../theme';
 
 type Props = {
   onStartPersonScan: () => void;
+  /** Present when a previous scan can be reopened. */
+  onOpenLastScan?: () => void;
+  onOpenTattoos: () => void;
 };
 
-export function HomeScreen({ onStartPersonScan }: Props) {
+export function HomeScreen({ onStartPersonScan, onOpenLastScan, onOpenTattoos }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>StyleView</Text>
       <Text style={styles.sub}>
-        Orbit photos around a still person → Apple Photogrammetry on your Mac → USDZ model.
+        Orbit photos around a still person → Apple Photogrammetry on your Mac → 3D model you can try tattoos on.
       </Text>
 
       <Button label="Scan person" onPress={onStartPersonScan} />
+      {onOpenLastScan && (
+        <Button label="Open last scan & try tattoos" variant="secondary" onPress={onOpenLastScan} />
+      )}
+      <Button label="Tattoo library" variant="secondary" onPress={onOpenTattoos} />
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Before you scan</Text>

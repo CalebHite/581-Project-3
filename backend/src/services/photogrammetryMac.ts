@@ -67,7 +67,7 @@ export async function buildPhotogrammetryModel(files: Express.Multer.File[]) {
 
 export async function modelExists(id: string): Promise<string | null> {
   const p = path.join(homedir(), '.styleview', 'models', `${id}.usdz`);
-  const names = await readdir(path.dirname(p)).catch(() => []);
+  const names = await readdir(path.dirname(p)).catch((): string[] => []);
   if (!names.includes(`${id}.usdz`)) return null;
   return p;
 }

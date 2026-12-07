@@ -36,6 +36,15 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     });
     return;
   }
+  // Block: JSON body problems from express.json (too large / malformed).
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({ ok: false, code: 'too_large', message: 'That picture is too large. Please use a smaller one.' });
+    return;
+  }
+  if (err?.type === 'entity.parse.failed') {
+    res.status(400).json({ ok: false, code: 'bad_json', message: 'The upload was not valid. Please try again.' });
+    return;
+  }
   console.error('Unhandled error:', err?.message);
   res
     .status(500)

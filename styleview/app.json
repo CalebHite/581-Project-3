@@ -36,7 +36,14 @@
         }
       ],
       "expo-asset",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "StyleView lets you choose tattoo pictures from your photos to try on your 3D scan.",
+          "cameraPermission": "StyleView uses the camera to capture orbit photos and tattoo pictures."
+        }
+      ]
     ]
   }
 }

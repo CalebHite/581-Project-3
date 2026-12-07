@@ -1,5 +1,7 @@
 // swift-tools-version: 5.9
-// Apple PhotogrammetrySession — macOS only (Object Capture reconstruction).
+// macOS-only native helpers for the StyleView backend:
+//   scan-reconstruct — Apple PhotogrammetrySession (Object Capture) → USDZ  (macOS 13+)
+//   tattoo-cutout    — Apple Vision foreground mask → transparent PNG       (macOS 14+ for Vision path)
 import PackageDescription
 
 let package = Package(
@@ -8,7 +10,11 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "scan-reconstruct",
-            path: "Sources"
+            path: "Sources/scan-reconstruct"
+        ),
+        .executableTarget(
+            name: "tattoo-cutout",
+            path: "Sources/tattoo-cutout"
         ),
     ]
 )

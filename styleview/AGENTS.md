@@ -1,13 +1,14 @@
 # StyleView — agent notes
 
-Expo **58** / React Native app for **person orbit capture** and viewing a **USDZ** from the Mac backend.
+Expo **58** / React Native app for **person orbit capture**, viewing the **USDZ** from the Mac backend, and **trying tattoos** on it.
 
 ## Architecture
 
 ```
-HomeScreen → PersonScanScreen → ScanModelViewerScreen
-                  ↓ scanApi.ts (fetch)
-            backend :3001 /api/scan/*
+HomeScreen → PersonScanScreen → ScanModelViewerScreen ──(WebView / iframe)──▶ backend /viewer/ (Three.js)
+     └─────→ TattooLibraryScreen        │ useTattooUpload → tattooApi → /api/tattoo/cutout/base64
+                  ↓ scanApi.ts           ↓
+            backend :3001 /api/scan/*   tattoo-cutout (Swift, Vision) on macOS / ONNX model elsewhere
                   ↓
             scan-reconstruct (Swift, macOS only)
 ```
@@ -15,7 +16,9 @@ HomeScreen → PersonScanScreen → ScanModelViewerScreen
 - **`src/config.ts`** — `API_URL`: `EXPO_PUBLIC_API_URL`, or LAN host from Expo debugger + port `3001`.
 - **`src/services/scanApi.ts`** — Web uses multipart; **iOS/Android use `/reconstruct/base64`** (not FormData files).
 - **`src/components/OrbitCamera.tsx`** — Native camera; **`.web.tsx`** uses `WebCamera`.
-- **`src/three/UsdzScanCanvas.web.tsx`** — WebGL viewer; native stub in `UsdzScanCanvas.tsx`.
+- **`src/components/ScanViewer.tsx` / `.web.tsx`** — host the backend's `/viewer/` page (source: `backend/viewer/src/main.ts`) in `react-native-webview` / `<iframe>`. Messages are typed in **`src/services/viewerProtocol.ts`** — keep in sync with the viewer.
+- **`src/services/tattooLibrary.ts` / `.web.ts`** — saved tattoo PNGs (document directory / IndexedDB).
+- **`src/services/useTattooUpload.ts`** — image picker → background removal → save.
 
 Navigation is **`App.tsx` screen state** — there is no `expo-router` / `src/app/` tree.
 
