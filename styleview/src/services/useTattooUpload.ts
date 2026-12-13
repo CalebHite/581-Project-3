@@ -1,9 +1,23 @@
+/*
+ * Name:         useTattooUpload.ts
+ * Description:  Pick or take a tattoo picture, ask the backend to remove the
+ *               background, and save the transparent PNG in the tattoo library.
+ * Programmer:   Caleb Hite
+ * Created:      2026-12-06
+ * Revisions:    2026-12-13  Full prologue, block summaries, and inline comments.
+ * Preconditions:  Image picker permission for the camera path. Backend cutout
+ *                 route is running for a successful save.
+ * Postconditions: Returns the saved TattooEntry, or null when the user cancels
+ *                 or the picture is rejected. busy is true only during cutout.
+ * Errors:       Permission, file type, and network failures set error and
+ *               return null. They do not throw to the screen.
+ */
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { cutoutTattoo } from './tattooApi';
 import { saveTattoo, type TattooEntry } from './tattooLibrary';
 
-/** Pick (or take) a tattoo picture → backend background removal → saved to the tattoo library. */
+/** Pick (or take) a tattoo picture, remove the background, and save it. */
 export function useTattooUpload() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -13,6 +27,7 @@ export function useTattooUpload() {
     try {
       const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9, base64: true };
       let result: ImagePicker.ImagePickerResult;
+      // Block: camera needs a permission prompt; the photo library does not.
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
@@ -30,6 +45,7 @@ export function useTattooUpload() {
         return null;
       }
 
+      // Block: cutout can take a moment; the screen shows a spinner from busy.
       setBusy(true);
       const cut = await cutoutTattoo({ uri: asset.uri, base64: asset.base64 });
       return await saveTattoo({ pngBase64: cut.png, width: cut.width, height: cut.height, method: cut.method });

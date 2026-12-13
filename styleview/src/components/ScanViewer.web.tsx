@@ -1,4 +1,16 @@
-/** Web scan viewer: the backend's Three.js viewer page inside an iframe. */
+/*
+ * Name:         ScanViewer.web.tsx
+ * Description:  Web host for the shared Three.js viewer. The page runs in an
+ *               iframe and receives tattoo commands with postMessage.
+ * Programmer:   Caleb Hite
+ * Created:      2026-12-06
+ * Revisions:    2026-12-13  Full prologue, block summaries, and inline comments.
+ * Preconditions:  API_URL is an absolute URL. The backend allows this page's
+ *                 origin and serves /viewer/.
+ * Postconditions: send() posts commands to the iframe origin only. Events from
+ *                 any other window are ignored. Commands sent early are queued.
+ * Errors:       Malformed events are dropped by parseViewerEvent.
+ */
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import { API_URL } from '../config';
 import {
@@ -8,10 +20,12 @@ import {
   type ViewerCommand,
 } from '../services/viewerProtocol';
 
+/** iframe wrapper. The parent talks to it only through send(). */
 export function ScanViewer({ modelUrl, onEvent, ref }: ScanViewerProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = useRef(false);
   const queue = useRef<ViewerCommand[]>([]);
+  // Block: keep the latest callback without re-subscribing on every render.
   const onEventRef = useRef(onEvent);
   useEffect(() => {
     onEventRef.current = onEvent;
@@ -26,6 +40,7 @@ export function ScanViewer({ modelUrl, onEvent, ref }: ScanViewerProps) {
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
+      // Block: only the viewer iframe, and only from the backend origin.
       if (e.source !== frame.current?.contentWindow || e.origin !== origin) return;
       const ev = parseViewerEvent(e.data);
       if (!ev) return;

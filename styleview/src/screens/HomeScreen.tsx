@@ -1,3 +1,16 @@
+/*
+ * Name:         HomeScreen.tsx
+ * Description:  First screen. Starts a person scan, reopens the last model, or
+ *               opens the tattoo library. Also lists the Mac setup the scan needs.
+ * Programmer:   Caleb Hite
+ * Created:      2026-11-09
+ * Revisions:    2026-12-06  Last-scan and tattoo-library actions.
+ *               2026-12-13  Full prologue, block summaries, and inline comments.
+ * Preconditions:  Parent supplies the navigation callbacks. onOpenLastScan is
+ *                 omitted when no model has been saved.
+ * Postconditions: Renders the title, the actions that apply, and the resolved API URL.
+ * Errors:       None thrown. Navigation errors belong to the parent.
+ */
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { API_URL } from '../config';
@@ -10,6 +23,7 @@ type Props = {
   onOpenTattoos: () => void;
 };
 
+/** Home actions and the short checklist for the Mac backend. */
 export function HomeScreen({ onStartPersonScan, onOpenLastScan, onOpenTattoos }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -19,6 +33,7 @@ export function HomeScreen({ onStartPersonScan, onOpenLastScan, onOpenTattoos }:
       </Text>
 
       <Button label="Scan person" onPress={onStartPersonScan} />
+      {/* Block: hide reopen until App has a model URL from this session or storage. */}
       {onOpenLastScan && (
         <Button label="Open last scan & try tattoos" variant="secondary" onPress={onOpenLastScan} />
       )}

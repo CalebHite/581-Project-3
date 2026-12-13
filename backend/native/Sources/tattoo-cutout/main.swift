@@ -1,15 +1,24 @@
-// tattoo-cutout — remove the background from a tattoo picture.
-//
-// Usage: tattoo-cutout <input image> <output.png>
-//
-// Strategy (all on-device, no paid APIs):
-//   1. Input already has real transparency (e.g. a PNG cut-out) → keep it ("alpha").
-//   2. macOS 14+: Apple Vision foreground instance mask ("vision"). Rejected when the mask
-//      covers almost nothing or almost everything (typical of flat flash art on paper).
-//   3. Fallback: colour key against the average border colour ("key").
-// The result is cropped to its visible pixels, capped at 1024 px on the longest side, and
-// written as an RGBA PNG. On success one JSON line is printed: {"method":..,"width":..,"height":..}.
-// Errors go to stderr; messages starting with "BAD_IMAGE:" mean the picture itself is unusable.
+/*
+ * Name:         main.swift
+ * Description:  tattoo-cutout CLI. Removes the background from one tattoo picture.
+ *               Usage: tattoo-cutout <input image> <output.png>
+ *               Strategy (on device, no paid API):
+ *               1. Input already transparent → keep it ("alpha").
+ *               2. macOS 14+: Apple Vision foreground mask ("vision"). Rejected
+ *                  when the mask covers almost nothing or almost everything.
+ *               3. Colour key against the average border colour ("key").
+ *               The result is cropped to visible pixels, capped at 1024 px on
+ *               the longest side, and written as an RGBA PNG. Success prints
+ *               one JSON line: {"method":..,"width":..,"height":..}.
+ * Programmer:   Caleb Hite
+ * Created:      2026-12-06
+ * Revisions:    2026-12-13  Full prologue. Existing block comments kept.
+ * Preconditions:  A readable JPEG, PNG, HEIC, WebP, or GIF. Vision needs macOS 14+.
+ * Postconditions: output.png exists and one JSON object is on stdout.
+ * Errors:       Messages go to stderr and the process exits 1. A message that
+ *               starts with BAD_IMAGE: means the picture itself is unusable.
+ *               Missing arguments exit 2.
+ */
 import CoreImage
 import CoreVideo
 import Foundation
@@ -182,6 +191,7 @@ guard args.count >= 3 else {
     exit(2)
 }
 
+// Block: prefer an existing alpha channel, then Vision, then the colour key.
 do {
     let cg = try loadImage(URL(fileURLWithPath: args[1]))
     let source = bitmap(from: cg)

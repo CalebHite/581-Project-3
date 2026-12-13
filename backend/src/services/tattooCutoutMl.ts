@@ -1,11 +1,20 @@
 /*
- * Cross-platform tattoo background removal (used when the backend is NOT on macOS).
- * Mirrors backend/native/Sources/tattoo-cutout/main.swift, with Apple Vision replaced by the
- * free @imgly/background-removal-node ONNX model (runs locally; no paid API):
- *   1. Input already transparent → keep it ("alpha").
- *   2. ML foreground segmentation ("ml"), rejected if it keeps almost nothing or almost everything.
- *   3. Fallback: colour key against the average border colour ("key") — flat art on plain paper.
- * Output: cropped RGBA PNG, max 1024 px on the longest side.
+ * Name:         tattooCutoutMl.ts
+ * Description:  Cross-platform tattoo background removal, used when the backend
+ *               is not on macOS. Mirrors tattoo-cutout/main.swift, with Apple
+ *               Vision replaced by the local @imgly/background-removal-node model:
+ *               1. Input already transparent → keep it ("alpha").
+ *               2. ML foreground mask ("ml"), rejected if it keeps almost nothing
+ *                  or almost everything.
+ *               3. Colour key against the average border colour ("key").
+ *               Output is a cropped RGBA PNG, max 1024 px on the longest side.
+ * Programmer:   Caleb Hite
+ * Created:      2026-12-06
+ * Revisions:    2026-12-13  Full prologue and block summaries on each step.
+ * Preconditions:  sharp and the ONNX package are installed. No network call.
+ * Postconditions: method is "ml", "key", or "alpha". The PNG is cropped to ink.
+ * Errors:       Undecodable or tiny images throw AppError 400 BAD_IMAGE.
+ *               An empty mask after crop throws the same code.
  */
 import { removeBackground } from '@imgly/background-removal-node';
 import sharp from 'sharp';
@@ -17,6 +26,7 @@ type Raw = { data: Buffer; width: number; height: number }; // RGBA8, straight (
 
 export type MlCutoutResult = { png: Buffer; method: 'ml' | 'key' | 'alpha'; width: number; height: number };
 
+/** Decode, honor EXIF rotation, cap the long side at 1024, and return straight RGBA. */
 async function toRaw(input: Buffer): Promise<Raw> {
   const { data, info } = await sharp(input)
     .rotate() // honour EXIF orientation
@@ -29,12 +39,14 @@ async function toRaw(input: Buffer): Promise<Raw> {
 
 const pixels = (r: Raw) => r.width * r.height;
 
+/** Share of pixels whose alpha is below the cutoff. 1 means fully transparent. */
 function transparentFraction(r: Raw, below = 250): number {
   let n = 0;
   for (let i = 3; i < r.data.length; i += 4) if (r.data[i] < below) n++;
   return n / pixels(r);
 }
 
+/** Fade out pixels close to the average colour of the image border. */
 function keyCutout(r: Raw): Raw {
   const { data, width: w, height: h } = r;
   let sr = 0, sg = 0, sb = 0, n = 0;
@@ -56,6 +68,7 @@ function keyCutout(r: Raw): Raw {
   return { data: out, width: w, height: h };
 }
 
+/** ML mask. null means "fall back to colour key" (model failed or mask is useless). */
 async function mlCutout(src: Raw): Promise<Raw | null> {
   const png = await sharp(src.data, { raw: { width: src.width, height: src.height, channels: 4 } }).png().toBuffer();
   let blob: Blob;
@@ -70,10 +83,12 @@ async function mlCutout(src: Raw): Promise<Raw | null> {
   }
   const out = await toRaw(Buffer.from(await blob.arrayBuffer()));
   if (out.width !== src.width || out.height !== src.height) return null;
+  // Block: a mask that is empty or covers the whole sheet is not a tattoo.
   const kept = 1 - transparentFraction(out, 128);
   return kept < 0.002 || kept > 0.92 ? null : out;
 }
 
+/** Crop to visible alpha plus 4 px of padding, then encode PNG. */
 async function cropToPng(r: Raw): Promise<{ png: Buffer; width: number; height: number }> {
   let minX = r.width, minY = r.height, maxX = -1, maxY = -1;
   for (let y = 0; y < r.height; y++) {
@@ -111,6 +126,7 @@ export async function cutoutTattooMl(image: Buffer): Promise<MlCutoutResult> {
 
   let method: MlCutoutResult['method'];
   let result: Raw;
+  // Block: already-transparent art skips both the model and the colour key.
   if (transparentFraction(src) > 0.01) {
     method = 'alpha';
     result = src;

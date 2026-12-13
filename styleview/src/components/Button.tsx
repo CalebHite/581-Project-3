@@ -4,6 +4,7 @@
  * Programmer:   Caleb Hite
  * Created:      2026-11-09
  * Revisions:    2026-11-09  Initial version (Sprint 1, req. 1 mobile-friendly UI).
+ *               2026-12-13  Block summary on the pressable and the style sheet.
  * Preconditions:  `label` is a non-empty string; `onPress` is a function.
  * Postconditions: Renders a button at least TOUCH px tall that calls `onPress`
  *                 once per tap and dims while pressed.
@@ -15,6 +16,7 @@ import { colors, TOUCH } from '../theme';
 
 type Props = { label: string; onPress: () => void; variant?: 'primary' | 'secondary' };
 
+/** Draw one phone-sized button. Secondary is the outlined style. */
 export function Button({ label, onPress, variant = 'primary' }: Props) {
   return (
     <Pressable

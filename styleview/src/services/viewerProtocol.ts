@@ -1,6 +1,15 @@
-/**
- * Messages exchanged with the shared Three.js scan viewer served by the backend at /viewer/.
- * Mirrors backend/viewer/src/main.ts — keep the two in sync.
+/*
+ * Name:         viewerProtocol.ts
+ * Description:  Messages shared with the Three.js scan viewer at /viewer/.
+ *               This file must stay in sync with backend/viewer/src/main.ts.
+ * Programmer:   Caleb Hite
+ * Created:      2026-12-06
+ * Revisions:    2026-12-13  Full prologue, block summaries, and inline comments.
+ * Preconditions:  The viewer page is served by the same backend as API_URL.
+ * Postconditions: Commands and events use the same type names and field units
+ *                 (size in metres, rotation in radians) on web and native.
+ * Errors:       parseViewerEvent returns null for anything that is not a
+ *               typed viewer message.
  */
 import type { Ref } from 'react';
 
@@ -14,6 +23,7 @@ export type DecalInfo = {
   opacity: number;
 };
 
+/** App → viewer. The viewer applies these to the loaded USDZ. */
 export type ViewerCommand =
   | { type: 'addTattoo'; id: string; dataUrl: string }
   | { type: 'armTattoo'; id: string | null }
@@ -22,6 +32,7 @@ export type ViewerCommand =
   | { type: 'removeDecal'; decalId: string }
   | { type: 'clearDecals' };
 
+/** Viewer → app. The screen updates its controls from these. */
 export type ViewerEvent =
   | { type: 'ready' }
   | { type: 'modelLoaded' }
@@ -40,12 +51,16 @@ export type ScanViewerProps = {
   ref?: Ref<ScanViewerHandle>;
 };
 
-/** Viewer page URL for a model; the viewer only accepts same-origin model paths. */
+/**
+ * Viewer page for one model. The viewer refuses cross-origin model URLs, so
+ * only the path is passed and the page loads it from its own origin.
+ */
 export function viewerUrl(apiUrl: string, modelUrl: string): string {
   const path = modelUrl.startsWith('http') ? new URL(modelUrl).pathname : modelUrl;
   return `${apiUrl}/viewer/?model=${encodeURIComponent(path)}`;
 }
 
+/** Accept a postMessage or WebView string only when it has a string type field. */
 export function parseViewerEvent(raw: unknown): ViewerEvent | null {
   try {
     const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -53,6 +68,7 @@ export function parseViewerEvent(raw: unknown): ViewerEvent | null {
       ? (data as ViewerEvent)
       : null;
   } catch {
+    // Block: a malformed message is ignored so one bad payload cannot crash the screen.
     return null;
   }
 }

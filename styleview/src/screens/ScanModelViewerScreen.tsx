@@ -1,4 +1,17 @@
-/** 3D scan viewer with tattoo placement — same Three.js viewer on web, iOS and Android. */
+/*
+ * Name:         ScanModelViewerScreen.tsx
+ * Description:  Shows the finished USDZ and lets the user place saved tattoos on
+ *               it. The same Three.js viewer runs on web, iOS, and Android.
+ * Programmer:   Caleb Hite
+ * Created:      2026-11-16
+ * Revisions:    2026-12-06  Tattoo tray, size/turn/ink controls, and iOS Quick Look.
+ *               2026-12-13  Full prologue, block summaries, and inline comments.
+ * Preconditions:  modelUrl is an absolute URL served by the StyleView backend.
+ * Postconditions: Tattoos are stored on the device. Placement lives in the
+ *                 viewer until the user leaves or clears them.
+ * Errors:       Model, upload, and Quick Look failures are shown as text.
+ *               They do not leave the screen.
+ */
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,6 +30,7 @@ const SIZE_STEP = 0.01; // 1 cm
 const ROT_STEP = Math.PI / 12; // 15°
 const OPACITY_STEP = 0.1;
 
+/** Download the USDZ and hand it to the iOS share sheet so Quick Look can open it. */
 async function openQuickLook(modelUrl: string) {
   const dest = `${FileSystem.cacheDirectory}styleview-person.usdz`;
   await FileSystem.deleteAsync(dest, { idempotent: true });
@@ -29,6 +43,7 @@ async function openQuickLook(modelUrl: string) {
   }
 }
 
+/** Minus / value / plus row used for size, rotation, and ink. */
 function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
   return (
     <View style={styles.stepper}>
@@ -44,8 +59,10 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
   );
 }
 
+/** Viewer, tattoo tray, and the controls for the tattoo that is selected. */
 export function ScanModelViewerScreen({ modelUrl, onBack }: Props) {
   const viewer = useRef<ScanViewerHandle>(null);
+  // Block: each tattoo image is posted to the viewer once, not on every re-render.
   const sent = useRef(new Set<string>());
   const [modelState, setModelState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [modelError, setModelError] = useState<string | null>(null);
@@ -60,19 +77,22 @@ export function ScanModelViewerScreen({ modelUrl, onBack }: Props) {
     listTattoos().then(setTattoos, () => setTattoos([]));
   }, []);
 
+  /** Send the PNG to the viewer the first time this tattoo is used. */
   const ensureSent = useCallback(async (t: TattooEntry) => {
     if (sent.current.has(t.id)) return;
     viewer.current?.send({ type: 'addTattoo', id: t.id, dataUrl: await tattooDataUrl(t) });
     sent.current.add(t.id);
   }, []);
 
+  /** Arm a tattoo for the next tap. Tapping the armed tile again cancels it. */
   const arm = async (t: TattooEntry | null) => {
-    if (t && armed === t.id) t = null; // tap again to cancel
+    if (t && armed === t.id) t = null;
     if (t) await ensureSent(t);
     viewer.current?.send({ type: 'armTattoo', id: t?.id ?? null });
     setArmed(t?.id ?? null);
   };
 
+  /** Pick a picture, save the cut-out, and arm it so the next tap places it. */
   const onUpload = async () => {
     const t = await upload('library');
     if (!t) return;
@@ -80,6 +100,7 @@ export function ScanModelViewerScreen({ modelUrl, onBack }: Props) {
     await arm(t);
   };
 
+  // Block: viewer events update selection and the hint. The mesh stays in the page.
   const onEvent = useCallback((ev: ViewerEvent) => {
     switch (ev.type) {
       case 'modelLoaded':
@@ -107,6 +128,7 @@ export function ScanModelViewerScreen({ modelUrl, onBack }: Props) {
     }
   }, []);
 
+  /** Clamp size and ink, then tell the viewer to rebuild that decal. */
   const update = (patch: Partial<Pick<DecalInfo, 'size' | 'rotation' | 'opacity'>>) => {
     if (!selected) return;
     const next = {
@@ -119,6 +141,7 @@ export function ScanModelViewerScreen({ modelUrl, onBack }: Props) {
     viewer.current?.send({ type: 'updateDecal', decalId: next.decalId, size: next.size, rotation: next.rotation, opacity: next.opacity });
   };
 
+  // Block: one sentence for the current step so the controls do not need a manual.
   const hint =
     modelState === 'loading'
       ? 'Loading your scan…'
@@ -137,6 +160,7 @@ export function ScanModelViewerScreen({ modelUrl, onBack }: Props) {
       <View style={styles.header}>
         <Button label="Back" variant="secondary" onPress={onBack} />
         <Text style={styles.title}>Your 3D scan</Text>
+        {/* Block: Quick Look is iOS-only. Web and Android stay in this viewer. */}
         {Platform.OS === 'ios' && (
           <View style={styles.headerRight}>
             <Button

@@ -5,6 +5,7 @@
  * Programmer:   Caleb Hite
  * Created:      2026-11-09
  * Revisions:    2026-11-09  Initial version (Sprint 1, req. 1 mobile-friendly UI).
+ *               2026-12-13  Confirmed prologue and block comments still match the UI.
  * Preconditions:  None; this module has no dependencies and no side effects.
  * Postconditions: Exports `colors` and `TOUCH`; values are never mutated.
  * Errors:       None possible; the module only declares constants.

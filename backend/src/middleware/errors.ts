@@ -5,6 +5,7 @@
  * Programmer:   Caleb Hite
  * Created:      2026-11-16
  * Revisions:    2026-11-16  Initial version (Sprint 2 req. 14).
+ *               2026-12-13  Block summary on AppError and the unknown-error path.
  * Preconditions:  Registered after all routes.
  * Postconditions: Sends a JSON error with a friendly message and HTTP status.
  * Errors:       Unknown errors become a generic 500 without leaking details.
@@ -12,6 +13,7 @@
 import type { ErrorRequestHandler } from 'express';
 import multer from 'multer';
 
+/** A failure we already know how to explain: HTTP status, code, and a user message. */
 export class AppError extends Error {
   constructor(public status: number, public code: string, message: string) {
     super(message);
@@ -45,6 +47,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ ok: false, code: 'bad_json', message: 'The upload was not valid. Please try again.' });
     return;
   }
+  // Block: log the real message, but do not send it to the client.
   console.error('Unhandled error:', err?.message);
   res
     .status(500)

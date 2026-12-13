@@ -1,4 +1,17 @@
-/** Saved tattoos: upload (background removed on the Mac backend), preview, delete. */
+/*
+ * Name:         TattooLibraryScreen.tsx
+ * Description:  Saved tattoos: upload a picture (background removed on the Mac),
+ *               preview it, and delete one or all. Two taps confirm a delete
+ *               because Alert is not available on web.
+ * Programmer:   Caleb Hite
+ * Created:      2026-12-06
+ * Revisions:    2026-12-13  Full prologue, block summaries, and inline comments.
+ * Preconditions:  Backend cutout route is up for new uploads. Saved tattoos
+ *                 can still be listed when the backend is down.
+ * Postconditions: New tattoos appear in the grid and open in the preview card.
+ * Errors:       Upload and load failures are shown as text. A first tap on
+ *               delete only asks for confirmation.
+ */
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -10,6 +23,7 @@ import { colors } from '../theme';
 
 type Props = { onBack: () => void };
 
+/** Library grid plus the detail card for the tattoo that is selected. */
 export function TattooLibraryScreen({ onBack }: Props) {
   const [items, setItems] = useState<TattooEntry[]>([]);
   const [selected, setSelected] = useState<TattooEntry | null>(null);
@@ -17,6 +31,7 @@ export function TattooLibraryScreen({ onBack }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { busy, error, upload } = useTattooUpload();
 
+  /** Reload the grid after a save or delete. */
   const refresh = useCallback(async () => {
     try {
       setItems(await listTattoos());
@@ -31,6 +46,7 @@ export function TattooLibraryScreen({ onBack }: Props) {
     );
   }, []);
 
+  /** Cut out and save, then show the new tattoo in the preview card. */
   const onUpload = async (source: 'library' | 'camera') => {
     const t = await upload(source);
     if (t) {
@@ -39,7 +55,7 @@ export function TattooLibraryScreen({ onBack }: Props) {
     }
   };
 
-  // Two-tap confirm (Alert is unavailable on web).
+  // Block: first tap arms the confirm label; the second tap actually deletes.
   const onDelete = async () => {
     if (!selected) return;
     if (confirm !== 'delete') return setConfirm('delete');
@@ -72,6 +88,7 @@ export function TattooLibraryScreen({ onBack }: Props) {
         <View style={styles.flex}>
           <Button label="Upload picture" onPress={() => void onUpload('library')} />
         </View>
+        {/* Block: the web camera is the scan camera; library capture stays on the phone. */}
         {Platform.OS !== 'web' && (
           <View style={styles.flex}>
             <Button label="Take photo" variant="secondary" onPress={() => void onUpload('camera')} />

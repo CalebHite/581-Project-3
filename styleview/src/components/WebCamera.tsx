@@ -1,13 +1,15 @@
 /*
  * Name:         WebCamera.tsx
- * Description:  Web-only live front-camera view built on getUserMedia so the
- *               pose tracker can read frames from the <video> element.
+ * Description:  Web-only live camera. OrbitCamera.web reads still frames from
+ *               this <video> when the user captures a scan photo. The live
+ *               stream stays in the browser.
  * Programmer:   Caleb Hite
  * Created:      2026-11-16
- * Revisions:    2026-11-16  Initial version (Sprint 2 reqs. 4, 5, 6, 8, 32).
+ * Revisions:    2026-11-16  Initial camera preview.
+ *               2026-12-13  Camera description matches the scan flow.
  * Preconditions:  Web, served over HTTPS or localhost; camera permission granted.
  * Postconditions: Shows a mirrored, cover-fit video. On unmount every camera
- *                 track is stopped, so the camera turns off. Video is never uploaded.
+ *                 track is stopped, so the camera turns off.
  * Errors:       Camera unavailable or in use -> `onError(message)`.
  */
 import { createElement, useEffect, useState } from 'react';
@@ -20,14 +22,15 @@ type Props = {
   onBox: (w: number, h: number) => void;
 };
 
+/** Start the user-facing camera and report the element, frame size, and box size. */
 export function WebCamera({ onVideo, onError, onSize, onBox }: Props) {
-  // The <video> element, captured with a callback ref so effects run once it exists.
+  // Block: callback ref so the effect runs once the <video> element exists.
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     if (!video) return;
     onVideo(video);
-    // Measure the real on-screen size from the element itself (it fills its container).
+    // Block: on-screen size, not the camera's native pixel size.
     const measure = () => onBox(video.clientWidth, video.clientHeight);
     measure();
     const observer = new ResizeObserver(measure);
@@ -35,10 +38,11 @@ export function WebCamera({ onVideo, onError, onSize, onBox }: Props) {
     let stream: MediaStream | undefined;
     let cancelled = false;
 
+    // Block: front camera, no microphone. Still photos are taken later by the canvas.
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: 'user' }, audio: false })
       .then((s) => {
-        // The screen may have closed while the browser was asking.
+        // Block: the screen may have closed while the browser was asking for permission.
         if (cancelled) return s.getTracks().forEach((t) => t.stop());
         stream = s;
         video.srcObject = s;
@@ -49,7 +53,7 @@ export function WebCamera({ onVideo, onError, onSize, onBox }: Props) {
       })
       .catch((e) => onError(e?.message || 'Another app may be using the camera.'));
 
-    // Cleanup: release the camera.
+    // Block: stop every track so the camera light turns off when this view unmounts.
     return () => {
       cancelled = true;
       observer.disconnect();
@@ -60,7 +64,7 @@ export function WebCamera({ onVideo, onError, onSize, onBox }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video]);
 
-  // Mirrored selfie view; object-fit cover matches the math in shirtTransform.ts.
+  // Block: mirrored preview that fills the scan frame. object-fit cover crops the edges.
   return createElement('video', {
     ref: setVideo,
     muted: true,

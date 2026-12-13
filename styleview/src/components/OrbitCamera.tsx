@@ -1,3 +1,16 @@
+/*
+ * Name:         OrbitCamera.tsx
+ * Description:  Native camera used while walking around a person. Exposes snap()
+ *               so the scan screen can save a still without owning the camera view.
+ * Programmer:   Caleb Hite
+ * Created:      2026-11-16
+ * Revisions:    2026-12-13  Full prologue, block summaries, and inline comments.
+ * Preconditions:  iOS or Android with the Expo camera module. Web uses
+ *                 OrbitCamera.web.tsx instead.
+ * Postconditions: With permission, a back-camera preview fills the frame.
+ *                 snap() returns a local photo URI, or null if capture fails.
+ * Errors:       A capture failure is reported through onError and snap returns null.
+ */
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -10,10 +23,12 @@ export type OrbitCameraHandle = {
 
 type Props = { onError?: (msg: string) => void };
 
+/** Back-camera preview plus a snap() handle for orbit and single-shot capture. */
 export const OrbitCamera = forwardRef<OrbitCameraHandle, Props>(function OrbitCamera({ onError }, ref) {
   const cam = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
 
+  // Block: parent calls snap(); this view keeps the camera instance.
   useImperativeHandle(ref, () => ({
     snap: async () => {
       try {
@@ -26,8 +41,10 @@ export const OrbitCamera = forwardRef<OrbitCameraHandle, Props>(function OrbitCa
     },
   }));
 
+  // Block: permission hook has not answered yet.
   if (!permission) return <Text style={styles.muted}>Checking camera…</Text>;
 
+  // Block: explain the need and offer the system permission prompt.
   if (!permission.granted) {
     return (
       <View style={styles.pad}>

@@ -1,10 +1,18 @@
 /*
- * StyleView scan viewer — standalone Three.js page served at /viewer/.
- * Hosted by the app in a WebView (iOS/Android) or an <iframe> (web) so the 3D scan and
- * tattoo decals behave identically on every platform.
- *
- * Query: ?model=<same-origin path to a .usdz>
- * Protocol: see ViewerCommand / ViewerEvent below (mirrored in styleview/src/services/viewerProtocol.ts).
+ * Name:         main.ts
+ * Description:  StyleView scan viewer. Standalone Three.js page served at /viewer/.
+ *               The app hosts it in a WebView (iOS/Android) or an iframe (web) so
+ *               the scan and tattoo decals behave the same on every platform.
+ *               Query: ?model=<same-origin path to a .usdz>
+ *               Protocol: ViewerCommand / ViewerEvent, mirrored in
+ *               styleview/src/services/viewerProtocol.ts.
+ * Programmer:   Caleb Hite
+ * Created:      2026-12-06
+ * Revisions:    2026-12-13  Full prologue. Block summaries kept on each section.
+ * Preconditions:  three is bundled to viewer.js. The model URL is same-origin.
+ * Postconditions: Posts "ready", then loads the model and applies tattoo commands.
+ * Errors:       A bad model URL or a failed USDZ load emits modelError.
+ *               A bad command emits error and does not throw out of the page.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -44,12 +52,14 @@ const TAP_MAX_MOVE = 8; // px
 const TAP_MAX_MS = 450;
 
 // ---------- messaging ----------
+/** Send one event to the React Native WebView, or to the parent iframe. */
 function emit(ev: ViewerEvent) {
   if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(ev));
   else if (window.parent !== window) window.parent.postMessage({ source: 'styleview-viewer', ...ev }, '*');
 }
 
 const statusEl = document.getElementById('status')!;
+/** Overlay text. An empty string hides the status layer. */
 function setStatus(text: string, isError = false) {
   statusEl.textContent = text;
   statusEl.classList.toggle('error', isError);
@@ -98,6 +108,7 @@ renderer.setAnimationLoop(() => {
 // ---------- model ----------
 const modelMeshes: THREE.Mesh[] = [];
 
+/** Same-origin model path from ?model=. Cross-origin URLs are refused. */
 function resolveModelUrl(): string | null {
   const raw = new URLSearchParams(location.search).get('model');
   if (!raw) return null;
@@ -106,6 +117,7 @@ function resolveModelUrl(): string | null {
   return url.origin === location.origin ? url.href : null;
 }
 
+/** Load the USDZ, center it, and frame the camera on its bounding sphere. */
 async function loadModel() {
   const url = resolveModelUrl();
   if (!url) {
@@ -117,6 +129,7 @@ async function loadModel() {
     const model = await new USDZLoader().loadAsync(url);
     const box = new THREE.Box3().setFromObject(model);
     const center = box.getCenter(new THREE.Vector3());
+    // Block: move the mesh so orbit controls rotate around its middle.
     model.position.sub(center);
     scene.add(model);
     model.updateMatrixWorld(true);
@@ -124,6 +137,7 @@ async function loadModel() {
       if ((o as THREE.Mesh).isMesh) modelMeshes.push(o as THREE.Mesh);
     });
 
+    // Block: pull the camera back until the whole bounding sphere fits the view.
     const radius = box.getBoundingSphere(new THREE.Sphere()).radius || 1;
     const dist = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.05;
     camera.position.set(0, radius * 0.1, dist);
@@ -162,6 +176,7 @@ function info(d: Decal): DecalInfo {
   return { decalId: d.decalId, tattooId: d.tattooId, size: d.size, rotation: d.rotation, opacity: d.opacity };
 }
 
+/** Decode a tattoo image and refresh any decal that already uses this id. */
 function addTattoo(id: string, dataUrl: string) {
   new THREE.TextureLoader().load(
     dataUrl,
@@ -184,6 +199,7 @@ function addTattoo(id: string, dataUrl: string) {
   );
 }
 
+/** Width / height of the tattoo image. 1 until the texture has loaded. */
 function aspectOf(tattooId: string): number {
   const img = textures.get(tattooId)?.image as { width?: number; height?: number } | undefined;
   return img?.width && img?.height ? img.width / img.height : 1;
@@ -206,6 +222,7 @@ function rebuild(d: Decal) {
   needsRender = true;
 }
 
+/** Stick a new tattoo on the mesh that the ray hit. */
 function placeDecal(tattooId: string, hit: THREE.Intersection) {
   const tex = textures.get(tattooId);
   if (!tex || !hit.face) return;
@@ -240,6 +257,7 @@ function placeDecal(tattooId: string, hit: THREE.Intersection) {
   emit({ type: 'decalPlaced', decal: info(d) });
 }
 
+/** Move an existing tattoo to a new hit, keeping its size and rotation. */
 function moveDecal(d: Decal, hit: THREE.Intersection) {
   if (!hit.face) return;
   d.target = hit.object as THREE.Mesh;
@@ -249,6 +267,7 @@ function moveDecal(d: Decal, hit: THREE.Intersection) {
   emit({ type: 'decalSelected', decal: info(d) });
 }
 
+/** Remove one tattoo mesh and tell the app it is gone. */
 function removeDecal(id: string) {
   const d = decals.get(id);
   if (!d) return;
@@ -273,6 +292,7 @@ function scheduleRebuild(d: Decal) {
   pending.add(d);
 }
 
+/** Apply one command from the app. Unknown fields are ignored by the switch. */
 function handle(cmd: ViewerCommand) {
   switch (cmd.type) {
     case 'addTattoo':
@@ -323,6 +343,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   onTap(e.clientX, e.clientY);
 });
 
+/** Raycast the tap. Select a tattoo, deselect, place the armed tattoo, or move the selection. */
 function onTap(x: number, y: number) {
   const rect = renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
